@@ -1,0 +1,79 @@
+{
+  "$schema": "https://aka.ms/codetour-schema",
+  "title": "Bookmark MCP Server Walkthrough",
+  "description": "A guided tour of the Bookmark MCP Server implementation — your first MCP server!",
+  "steps": [
+    {
+      "file": "package.json",
+      "line": 8,
+      "title": "The Key Dependency",
+      "description": "## @modelcontextprotocol/sdk\n\nThis is the only external dependency we need. The MCP SDK provides:\n\n- **McpServer** — the class that sets up your server and registers tools\n- **StdioServerTransport** — handles communication over stdin/stdout so Claude Code can talk to this server\n- **Zod (z)** — bundled with the SDK, used to define and validate tool parameters\n\nEverything else (fs, path, os) is built into Node.js."
+    },
+    {
+      "file": "index.js",
+      "line": 7,
+      "title": "Imports - Built-in Modules",
+      "description": "## Node.js Built-in Modules\n\nWe use three built-in modules:\n\n- **fs** — read/write the bookmarks JSON file\n- **path** — build cross-platform file paths\n- **os** — get the user's home directory (`~`) so we know where to store bookmarks"
+    },
+    {
+      "file": "index.js",
+      "line": 11,
+      "title": "Imports - MCP SDK",
+      "description": "## MCP SDK Imports\n\n- **McpServer** — the core class you create to define your server and register tools on it\n- **StdioServerTransport** — the transport layer; MCP servers communicate over stdio (stdin/stdout), which is how Claude Code launches and talks to them\n- **z (Zod)** — a schema validation library bundled with the SDK; you use it to define what parameters each tool accepts"
+    },
+    {
+      "file": "index.js",
+      "line": 16,
+      "title": "File Path Constants",
+      "description": "## Where Bookmarks Live\n\nWe define two constants:\n\n- `BOOKMARKS_DIR` — resolves to `~/bookmarks/` (e.g. `C:\\Users\\Admin\\bookmarks`)\n- `BOOKMARKS_FILE` — resolves to `~/bookmarks/bookmarks.json`\n\nUsing `os.homedir()` and `path.join()` ensures this works on Windows, macOS, and Linux."
+    },
+    {
+      "file": "index.js",
+      "line": 27,
+      "title": "Helper - ensureDirectoryExists()",
+      "description": "## Safety First: Create the Directory\n\nBefore reading or writing, we make sure `~/bookmarks/` exists.\n\n`fs.mkdirSync` with `{ recursive: true }` creates the folder (and any parent folders) if they're missing — similar to `mkdir -p` on Linux.\n\nThis is called by both `readBookmarks()` and `writeBookmarks()` so we never hit a \"directory not found\" error."
+    },
+    {
+      "file": "index.js",
+      "line": 37,
+      "title": "Helper - readBookmarks()",
+      "description": "## Reading Bookmarks Safely\n\nThis function:\n\n1. Ensures the directory exists\n2. Returns `[]` if the file doesn't exist yet (first run)\n3. Reads and parses the JSON file\n4. Returns `[]` if the file is corrupted (graceful fallback)\n\nThis defensive approach means the server never crashes due to missing or bad data."
+    },
+    {
+      "file": "index.js",
+      "line": 56,
+      "title": "Helper - writeBookmarks()",
+      "description": "## Writing Bookmarks\n\nTakes the full bookmarks array and writes it to disk as formatted JSON.\n\n`JSON.stringify(bookmarks, null, 2)` pretty-prints with 2-space indentation so the file is human-readable if you open it yourself."
+    },
+    {
+      "file": "index.js",
+      "line": 65,
+      "title": "Creating the MCP Server",
+      "description": "## Server Initialization\n\nThis creates a new MCP server instance with a name and version.\n\n- **name** — identifies this server to Claude Code (shows up in logs and config)\n- **version** — follows semver; useful for tracking changes\n\nAfter creating the server, we register tools on it using `server.tool()`."
+    },
+    {
+      "file": "index.js",
+      "line": 72,
+      "title": "Tool 1: save_bookmark",
+      "description": "## save_bookmark Tool\n\n`server.tool()` takes four arguments:\n\n1. **Name** — `\"save_bookmark\"` (what Claude calls to use it)\n2. **Description** — helps Claude understand when to use this tool\n3. **Schema** — a Zod object defining the parameters (`title` and `url`, both strings)\n4. **Handler** — the async function that runs when the tool is called\n\nThe handler reads existing bookmarks, pushes the new one, writes the file, and returns a confirmation message.\n\nThe return format `{ content: [{ type: \"text\", text: \"...\" }] }` is the standard MCP response shape."
+    },
+    {
+      "file": "index.js",
+      "line": 97,
+      "title": "Tool 2: get_bookmark",
+      "description": "## get_bookmark Tool\n\nSearches for a bookmark by title using a **case-insensitive** comparison.\n\n`Array.find()` with `.toLowerCase()` on both sides means searching for \"GitHub\" will match \"github\", \"GITHUB\", etc.\n\nReturns the bookmark object as JSON if found, or a clear error message if not."
+    },
+    {
+      "file": "index.js",
+      "line": 133,
+      "title": "Tool 3: list_bookmarks",
+      "description": "## list_bookmarks Tool\n\nThe simplest tool — takes no parameters (empty schema `{}`) and returns all bookmarks as a JSON array.\n\nIf no bookmarks have been saved yet, `readBookmarks()` returns `[]`, so this will return an empty array."
+    },
+    {
+      "file": "index.js",
+      "line": 155,
+      "title": "Starting the Server",
+      "description": "## Server Startup\n\nThis is where everything comes together:\n\n1. Create a `StdioServerTransport` — this connects the server to stdin/stdout\n2. Call `server.connect(transport)` — this starts listening for MCP messages\n3. Log to **stderr** (not stdout!) that the server is running — stdout is reserved for MCP protocol messages\n\nThe `.catch()` ensures any startup errors are logged and the process exits cleanly.\n\n**How it runs:** Claude Code launches this as a child process and sends JSON-RPC messages over stdio. You never run this server manually — it's always started by the MCP client."
+    }
+  ]
+}

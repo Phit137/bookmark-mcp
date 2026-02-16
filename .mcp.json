@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bookmark-server": {
+      "command": "node",
+      "args": ["index.js"],
+      "cwd": "C:\\Users\\Admin\\desktop\\claude\\mcp-projects\\my-first-mcp"
+    }
+  }
+}
